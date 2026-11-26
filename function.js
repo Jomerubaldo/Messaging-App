@@ -5,6 +5,8 @@ import {
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
+  setPersistence,
+  browserSessionPersistence,
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import {
   getFirestore,
@@ -28,6 +30,8 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+// Session lang ang login: mawawala kapag isinara ang tab o app
+setPersistence(auth, browserSessionPersistence);
 const db = getFirestore(app);
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +39,35 @@ const loginView = $("login-view");
 const chatView = $("chat-view");
 const messages = $("messages");
 const input = $("input");
+const sendLabel = $("send-label");
+const sendBtn = $("send-btn");
+const sendSpinner = $("send-spinner");
 let unsubscribe = null;
+
+// ----- 1. DITO ILALAGAY ANG PRIVACY GUARD (pagkatapos ma-declare ang `messages`) -----
+const SAFE_URL = "https://classroom.google.com/";
+let guardPaused = false; // para hindi ma-trigger ng prompt()/alert()
+
+function panic() {
+  if (guardPaused) return;
+  signOut(auth).catch(() => {}); // best-effort logout
+  messages.innerHTML = "";
+  document.body.style.display = "none";
+  location.replace(SAFE_URL);
+}
+
+// Nag-switch ng tab / nag-home / nag-lock ng phone / nag-app switcher
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") panic();
+});
+// Nag-close ng tab o page
+window.addEventListener("pagehide", panic);
+// Nawala ang focus sa window
+window.addEventListener("blur", panic);
+// Bumalik mula sa back/forward cache
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) panic();
+});
 
 function show(view) {
   loginView.hidden = view !== "login";
@@ -45,6 +77,13 @@ function show(view) {
 function showEmpty() {
   messages.innerHTML =
     '<p class="pt-8 text-center text-sm text-slate-400">I Miss You Always!</p>';
+}
+
+// Spinner sa Send button: on = nagse-send pa, off = tapos na
+function setSending(on) {
+  sendBtn.disabled = on;
+  sendSpinner.classList.toggle("hidden", !on);
+  sendLabel.classList.toggle("hidden", on);
 }
 
 function addMessage(text, mine, sender) {
@@ -93,8 +132,8 @@ $("login-form").addEventListener("submit", async (e) => {
       "auth/invalid-email",
     ];
     $("login-error").textContent = bad.includes(err.code)
-      ? "Mali ang email o password."
-      : "Hindi naka-login: " + err.code;
+      ? "Wrong email or password."
+      : "You are not login: " + err.code;
   } finally {
     btn.disabled = false;
   }
@@ -117,9 +156,11 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
-  // Itatanong ang pangalan isang beses lang, saved na sa account
+  // ----- 2. DITO SA PAGTATANONG NG PANGALAN -----
   if (!user.displayName) {
-    const name = (prompt("Ilagay mo name mo baby?") || "Me").trim();
+    guardPaused = true;
+    const name = (prompt("Enter your name, baby!") || "Me").trim();
+    setTimeout(() => (guardPaused = false), 300);
     await updateProfile(user, { displayName: name });
   }
 
@@ -142,7 +183,7 @@ onAuthStateChanged(auth, async (user) => {
     },
     (err) => {
       messages.innerHTML =
-        '<p class="pt-8 text-center text-sm text-red-500">Walang access: ' +
+        '<p class="pt-8 text-center text-sm text-red-500">No access: ' +
         err.code +
         "</p>";
     },
@@ -154,10 +195,11 @@ $("chat-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
   const user = auth.currentUser;
-  if (!text || !user) return;
+  if (!text || !user || sendBtn.disabled) return;
+
+  setSending(true);
   input.value = "";
   autoGrow();
-  input.focus();
   try {
     await addDoc(collection(db, "messages"), {
       text,
@@ -166,7 +208,16 @@ $("chat-form").addEventListener("submit", async (e) => {
       createdAt: serverTimestamp(),
     });
   } catch (err) {
-    alert("Hindi naipadala: " + err.code);
+    input.value = text; // ibalik ang message para hindi mawala
+    autoGrow();
+
+    // ----- 3. DITO SA SEND CATCH BLOCK -----
+    guardPaused = true;
+    alert("Cant send: " + err.code);
+    setTimeout(() => (guardPaused = false), 300);
+  } finally {
+    setSending(false);
+    input.focus();
   }
 });
 

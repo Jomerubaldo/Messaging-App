@@ -6,24 +6,68 @@
     <meta name="robots" content="noindex" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style type="text/tailwindcss"></style>
-    <script src="function.js" defer></script>
-    <title>Document</title>
+    <script type="module" src="function.js" defer></script>
+    <title></title>
   </head>
   <body id="main-bg">
-    <div class="mx-auto flex h-dvh max-w-xl flex-col bg-white shadow-sm">
-      <header class="border-b border-slate-200 px-4 py-3">
+    <!-- LOGIN -->
+    <div
+      id="login-view"
+      hidden
+      class="mx-auto flex h-dvh max-w-xl flex-col justify-center bg-white px-6 shadow-sm"
+    >
+      <form id="login-form" class="flex flex-col gap-3">
+        <h1 class="mb-2 text-xl font-semibold">Just you and me</h1>
+        <input
+          id="email"
+          type="email"
+          autocomplete="username"
+          placeholder="Email"
+          required
+          class="h-11 rounded-xl border border-slate-300 px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        />
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Password"
+          required
+          class="h-11 rounded-xl border border-slate-300 px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        />
+        <button
+          type="submit"
+          class="h-11 rounded-xl bg-blue-600 text-base font-medium text-white active:bg-blue-700 disabled:opacity-50"
+        >
+          Login na tayo, Baby
+        </button>
+        <p id="login-error" class="min-h-[1.25rem] text-sm text-red-500"></p>
+      </form>
+    </div>
+
+    <!-- CHAT -->
+    <div
+      id="chat-view"
+      hidden
+      class="mx-auto flex h-dvh max-w-xl flex-col bg-white shadow-sm"
+    >
+      <header
+        class="flex items-center justify-between border-b border-slate-200 px-4 py-3"
+      >
         <h1 class="text-base font-semibold">Just you and me</h1>
+        <button
+          id="logout"
+          type="button"
+          class="h-8 rounded-xl bg-blue-600 px-3 text-base font-medium text-white active:bg-blue-700 disabled:opacity-50"
+        >
+          Log out
+        </button>
       </header>
 
       <!-- Messages -->
       <main
         id="messages"
         class="flex-1 space-y-2 overflow-y-auto bg-slate-50 px-3 py-4"
-      >
-        <p id="empty" class="pt-8 text-center text-sm text-slate-400">
-          I Miss You Always!
-        </p>
-      </main>
+      ></main>
 
       <!-- Input -->
       <form
@@ -40,128 +84,9 @@
           type="submit"
           class="h-11 rounded-xl bg-blue-600 px-5 text-base font-medium text-white active:bg-blue-700 disabled:opacity-50"
         >
-          Iloveyou!
+          Send
         </button>
       </form>
     </div>
-    <script type="module">
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-      import {
-        getAuth,
-        signInAnonymously,
-      } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
-      import {
-        getFirestore,
-        collection,
-        addDoc,
-        query,
-        orderBy,
-        limit,
-        onSnapshot,
-        serverTimestamp,
-      } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
-
-      // 👇 Ilagay dito ang config mula sa Firebase console
-      const firebaseConfig = {
-        apiKey: "AIzaSyBBizB7KqTvAi_jIF_EcAx5Gd4Xi0LOmdk",
-        authDomain: "two-way-chat-54484.firebaseapp.com",
-        projectId: "two-way-chat-54484",
-        storageBucket: "two-way-chat-54484.firebasestorage.app",
-        messagingSenderId: "1039277883728",
-        appId: "1:1039277883728:web:5a74a9f63b276b660cac55",
-      };
-
-      const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      const db = getFirestore(app);
-
-      const form = document.getElementById("chat-form");
-      const input = document.getElementById("input");
-      const messages = document.getElementById("messages");
-
-      // Pangalan mo, itatanong isang beses lang
-      let myName = localStorage.getItem("chatName");
-      if (!myName) {
-        myName = (prompt("Anong pangalan mo?") || "Ako").trim();
-        localStorage.setItem("chatName", myName);
-      }
-
-      function addMessage(text, who, sender) {
-        const row = document.createElement("div");
-        row.className =
-          "flex " + (who === "me" ? "justify-end" : "justify-start");
-        const bubble = document.createElement("div");
-        bubble.className =
-          "max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-base " +
-          (who === "me"
-            ? "bg-blue-600 text-white"
-            : "bg-white text-slate-900 border border-slate-200");
-        if (who !== "me") {
-          const name = document.createElement("div");
-          name.className = "mb-0.5 text-xs text-slate-500";
-          name.textContent = sender;
-          bubble.appendChild(name);
-        }
-        bubble.appendChild(document.createTextNode(text));
-        row.appendChild(bubble);
-        messages.appendChild(row);
-      }
-
-      function autoGrow() {
-        input.style.height = "auto";
-        input.style.height = input.scrollHeight + "px";
-      }
-      input.addEventListener("input", autoGrow);
-
-      try {
-        await signInAnonymously(auth);
-      } catch (err) {
-        messages.innerHTML =
-          '<p class="pt-8 text-center text-sm text-red-500">Hindi naka-login: ' +
-          err.code +
-          "</p>";
-        throw err;
-      }
-
-      // Real-time listener: tatawagin tuwing may bagong message
-      const q = query(
-        collection(db, "messages"),
-        orderBy("createdAt"),
-        limit(200),
-      );
-      onSnapshot(q, (snap) => {
-        messages.innerHTML = "";
-        snap.forEach((doc) => {
-          const m = doc.data();
-          addMessage(m.text, m.sender === myName ? "me" : "them", m.sender);
-        });
-        messages.scrollTop = messages.scrollHeight;
-      });
-
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const text = input.value.trim();
-        if (!text) return;
-        input.value = "";
-        autoGrow();
-        input.focus();
-        try {
-          await addDoc(collection(db, "messages"), {
-            text,
-            sender: myName,
-            createdAt: serverTimestamp(),
-          });
-        } catch (err) {
-          alert("Hindi naipadala: " + err.code);
-        }
-      });
-
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
-          e.preventDefault();
-          form.requestSubmit();
-        }
-      });
-    </script>
   </body>
 </html>

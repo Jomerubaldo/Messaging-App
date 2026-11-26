@@ -111,6 +111,8 @@ onAuthStateChanged(auth, async (user) => {
   messages.innerHTML = "";
 
   if (!user) {
+    $("login-form").reset();
+    $("login-error").textContent = "";
     show("login");
     return;
   }

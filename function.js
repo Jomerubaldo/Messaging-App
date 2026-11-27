@@ -92,10 +92,12 @@ function addMessage(text, mine, sender) {
 
   if (!mine) {
     const avatar = document.createElement("div");
-    avatar.className =
-      "flex h-8 w-8 shrink-0 mr-2 items-center justify-center rounded-full bg-slate-300 text-slate-500";
+    avatar.style.cssText =
+      "width:32px;height:32px;flex-shrink:0;border-radius:9999px;" +
+      "background:#cbd5e1;color:#64748b;display:flex;align-items:center;justify-content:center;" +
+      "margin-right:8px;";
     avatar.innerHTML =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">' +
       '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.33 0-8 1.67-8 5v1h16v-1c0-3.33-4.67-5-8-5Z"/>' +
       "</svg>";
     row.appendChild(avatar);

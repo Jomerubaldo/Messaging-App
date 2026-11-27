@@ -89,6 +89,18 @@ function setSending(on) {
 function addMessage(text, mine, sender) {
   const row = document.createElement("div");
   row.className = "flex " + (mine ? "justify-end" : "justify-start");
+
+  if (!mine) {
+    const avatar = document.createElement("div");
+    avatar.className =
+      "flex h-8 w-8 shrink-0 mr-2 items-center justify-center rounded-full bg-slate-300 text-slate-500";
+    avatar.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">' +
+      '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.33 0-8 1.67-8 5v1h16v-1c0-3.33-4.67-5-8-5Z"/>' +
+      "</svg>";
+    row.appendChild(avatar);
+  }
+
   const bubble = document.createElement("div");
   bubble.className =
     "max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-base " +

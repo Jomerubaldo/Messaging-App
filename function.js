@@ -17,6 +17,9 @@ import {
   limit,
   onSnapshot,
   serverTimestamp,
+  doc,
+  updateDoc,
+  deleteField,
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -42,16 +45,62 @@ const input = $("input");
 const sendLabel = $("send-label");
 const sendBtn = $("send-btn");
 const sendSpinner = $("send-spinner");
+const replyBar = $("reply-bar");
+const replyName = $("reply-name");
+const replyText = $("reply-text");
+const replyPopup = $("reply-popup");
 let unsubscribe = null;
+let replyTo = null;
+let pendingReply = null;
+let pendingAnchor = null;
 
-// ----- 1. DITO ILALAGAY ANG PRIVACY GUARD (pagkatapos ma-declare ang `messages`) -----
+// ----- 1. PRIVACY GUARD + TRACE CLEANUP (best-effort) -----
 const SAFE_URL = "https://classroom.google.com/";
 let guardPaused = false; // para hindi ma-trigger ng prompt()/alert()
+let panicked = false;
+
+// Kapag nag-load: linisin ang URL bago ito maging history entry.
+// Hindi nito mabubura ang mga lumang entry — browser ang may kontrol sa kanila.
+try {
+  history.replaceState(null, "", location.pathname);
+} catch (_) {}
+
+// Cache API ay origin-scoped; hindi kasama ang CDN o ibang website.
+async function clearAppCaches() {
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+  } catch (_) {}
+}
+
+function clearLocalTraces() {
+  input.value = "";
+  clearReply();
+  messages.innerHTML = "";
+  try {
+    sessionStorage.clear();
+  } catch (_) {}
+  try {
+    // Tanggalin lang ang sarili nating keys kung may ibang app sa parehong origin.
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith("two-way-chat:"))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch (_) {}
+  clearAppCaches(); // fire-and-forget
+}
 
 function panic() {
-  if (guardPaused) return;
+  if (guardPaused || panicked) return;
+  panicked = true;
   signOut(auth).catch(() => {}); // best-effort logout
-  messages.innerHTML = "";
+  clearLocalTraces();
+
+  // Palitan ang current history entry ng neutral, same-origin URL.
+  // Ang location.replace sa ibaba ang nagpapalit sa entry na ito ng SAFE_URL.
+  try {
+    history.replaceState(null, "", location.pathname);
+  } catch (_) {}
+
   document.body.style.display = "none";
   location.replace(SAFE_URL);
 }
@@ -60,7 +109,7 @@ function panic() {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") panic();
 });
-// Nag-close ng tab o page
+// Nag-close ng tab o nag-back
 window.addEventListener("pagehide", panic);
 // Nawala ang focus sa window
 window.addEventListener("blur", panic);
@@ -86,9 +135,94 @@ function setSending(on) {
   sendLabel.classList.toggle("hidden", on);
 }
 
-function addMessage(text, mine, sender) {
+// ----- Reply (Messenger-style hold/right-click) -----
+function clearReply() {
+  replyTo = null;
+  replyBar.hidden = true;
+  replyName.textContent = "";
+  replyText.textContent = "";
+  hideReplyPopup();
+}
+
+function startReply(text, sender, uid) {
+  replyTo = { text, sender: sender || "Ako", uid: uid || "" };
+  replyName.textContent = "Replying to " + replyTo.sender;
+  replyText.textContent = text;
+  replyBar.hidden = false;
+  input.focus();
+}
+
+$("reply-cancel").addEventListener("click", () => {
+  clearReply();
+  input.focus();
+});
+
+function hideReplyPopup() {
+  replyPopup.hidden = true;
+  pendingReply = null;
+  if (pendingAnchor) pendingAnchor.classList.remove("ring-2", "ring-blue-300");
+  pendingAnchor = null;
+}
+
+// Messenger-style: puting toolbar sa ibabaw mismo ng bubble, hindi nakapatong.
+function showReplyPopup(row) {
+  hideReplyPopup();
+  const anchor = row.querySelector("[data-bubble]") || row;
+  pendingReply = {
+    text: row.dataset.text,
+    sender: row.dataset.sender,
+    uid: row.dataset.uid,
+  };
+  pendingAnchor = anchor;
+  anchor.classList.add("ring-2", "ring-blue-300");
+
+  const rect = anchor.getBoundingClientRect();
+  replyPopup.hidden = false;
+  const left = Math.min(
+    Math.max(8, rect.left + rect.width / 2 - replyPopup.offsetWidth / 2),
+    window.innerWidth - replyPopup.offsetWidth - 8,
+  );
+  const top = Math.max(8, rect.top - replyPopup.offsetHeight - 8);
+  replyPopup.style.left = left + "px";
+  replyPopup.style.top = top + "px";
+}
+
+replyPopup.addEventListener("click", () => {
+  if (!pendingReply) return;
+  startReply(pendingReply.text, pendingReply.sender, pendingReply.uid);
+  hideReplyPopup();
+});
+
+// 12-hour, Philippines time (Asia/Manila) — hindi nakadepende sa device timezone.
+const timeFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+function formatTime(value) {
+  if (!value) return "";
+  const date =
+    typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return timeFormatter.format(date); // hal.: "1:00 PM"
+}
+
+function addMessage(text, mine, sender, createdAt, uid, reply, id, reactions) {
+  const reactionUids = Object.keys(reactions || {});
+  const myUidNow = auth.currentUser ? auth.currentUser.uid : "";
   const row = document.createElement("div");
-  row.className = "flex " + (mine ? "justify-end" : "justify-start");
+  row.dataset.id = id || "";
+  row.dataset.reacted = reactionUids.includes(myUidNow) ? "1" : "0";
+  row.style.touchAction = "manipulation"; // iwas zoom kapag double tap
+  row.className =
+    "flex select-none " + (mine ? "justify-end" : "justify-start");
+  row.style.setProperty("-webkit-touch-callout", "none");
+  row.title = "Hold to reply";
+  row.dataset.text = text;
+  row.dataset.sender = sender || "";
+  row.dataset.uid = uid || "";
 
   if (!mine) {
     const avatar = document.createElement("div");
@@ -103,20 +237,96 @@ function addMessage(text, mine, sender) {
     row.appendChild(avatar);
   }
 
+  // Column wrapper: label -> quote bubble -> main bubble
+  const col = document.createElement("div");
+  col.className =
+    "flex max-w-[80%] flex-col " +
+    (reactionUids.length ? "mb-3 " : "") +
+    (mine ? "items-end" : "items-start");
+
+  if (reply) {
+    const myUid = auth.currentUser ? auth.currentUser.uid : "";
+    const repliedToMine = reply.uid && reply.uid === myUid;
+    const them = reply.sender || "Ako";
+
+    let labelText;
+    if (mine) {
+      labelText = repliedToMine
+        ? "You replied to yourself"
+        : "You replied to " + them;
+    } else {
+      labelText = repliedToMine
+        ? (sender || "They") + " replied to you"
+        : (sender || "They") +
+          " replied to " +
+          (reply.uid === uid ? "themselves" : them);
+    }
+
+    // Label with reply icon
+    const label = document.createElement("div");
+    label.className =
+      "mb-1 flex items-center gap-1 text-xs text-slate-500 " +
+      (mine ? "justify-end" : "justify-start");
+    label.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-3.5 w-3.5">' +
+      '<path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11Z"/></svg>';
+    const labelSpan = document.createElement("span");
+    labelSpan.textContent = labelText;
+    label.appendChild(labelSpan);
+    col.appendChild(label);
+
+    // Gray quoted bubble (nasa likod ng main bubble)
+    const quote = document.createElement("div");
+    quote.className =
+      "max-w-full whitespace-pre-wrap break-words rounded-2xl bg-slate-200 " +
+      "px-3.5 pt-2.5 pb-5 text-sm text-slate-600";
+    const quoteText = document.createElement("div");
+    quoteText.className = "line-clamp-3";
+    quoteText.textContent = reply.text;
+    quote.appendChild(quoteText);
+    col.appendChild(quote);
+  }
+
+  // Main bubble
   const bubble = document.createElement("div");
   bubble.className =
-    "max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-base " +
+    "relative z-10 w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-base " +
+    (reply ? "-mt-3.5 " : "") +
     (mine
-      ? "bg-blue-600 text-white"
+      ? "bg-[#0084ff] text-white"
       : "bg-white text-slate-900 border border-slate-200");
+  bubble.dataset.bubble = "1";
+
   if (!mine && sender) {
     const name = document.createElement("div");
     name.className = "mb-0.5 text-xs text-slate-500";
     name.textContent = sender;
     bubble.appendChild(name);
   }
+
   bubble.appendChild(document.createTextNode(text));
-  row.appendChild(bubble);
+
+  const time = document.createElement("div");
+  time.className =
+    "mt-0.5 text-[10px] " +
+    (mine ? "text-right text-blue-100" : "text-slate-400");
+  time.textContent = formatTime(createdAt);
+  bubble.appendChild(time);
+
+  // Heart reaction badge (nasa gilid-ibaba ng bubble, parang Messenger)
+  if (reactionUids.length) {
+    const badge = document.createElement("div");
+    badge.className =
+      "absolute -bottom-3 flex items-center gap-0.5 rounded-full border border-slate-200 " +
+      "bg-white px-1.5 py-0.5 text-xs shadow-sm " +
+      (mine ? "left-2" : "right-2");
+    badge.textContent =
+      "❤️" + (reactionUids.length > 1 ? " " + reactionUids.length : "");
+    bubble.appendChild(badge);
+  }
+
+  col.appendChild(bubble);
+  row.appendChild(col);
   messages.appendChild(row);
 }
 
@@ -166,6 +376,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) {
     $("login-form").reset();
     $("login-error").textContent = "";
+    clearReply();
     show("login");
     return;
   }
@@ -181,9 +392,16 @@ onAuthStateChanged(auth, async (user) => {
   show("chat");
 
   const q = query(collection(db, "messages"), orderBy("createdAt"), limit(200));
+  let firstSnapshot = true;
   unsubscribe = onSnapshot(
     q,
     (snap) => {
+      // Iwas tumalon pababa kapag may nag-react sa lumang message
+      const wasNearBottom =
+        messages.scrollHeight - messages.scrollTop - messages.clientHeight <
+        120;
+      const prevScroll = messages.scrollTop;
+
       messages.innerHTML = "";
       if (snap.empty) {
         showEmpty();
@@ -191,9 +409,24 @@ onAuthStateChanged(auth, async (user) => {
       }
       snap.forEach((d) => {
         const m = d.data();
-        addMessage(m.text, m.uid === user.uid, m.sender);
+        addMessage(
+          m.text,
+          m.uid === user.uid,
+          m.sender,
+          m.createdAt,
+          m.uid,
+          m.replyTo,
+          d.id,
+          m.reactions,
+        );
       });
-      messages.scrollTop = messages.scrollHeight;
+
+      if (firstSnapshot || wasNearBottom) {
+        messages.scrollTop = messages.scrollHeight;
+      } else {
+        messages.scrollTop = prevScroll;
+      }
+      firstSnapshot = false;
     },
     (err) => {
       messages.innerHTML =
@@ -214,13 +447,17 @@ $("chat-form").addEventListener("submit", async (e) => {
   setSending(true);
   input.value = "";
   autoGrow();
+  const payload = {
+    text,
+    uid: user.uid,
+    sender: user.displayName || "Ako",
+    createdAt: serverTimestamp(),
+  };
+  if (replyTo) payload.replyTo = replyTo;
+
   try {
-    await addDoc(collection(db, "messages"), {
-      text,
-      uid: user.uid,
-      sender: user.displayName || "Ako",
-      createdAt: serverTimestamp(),
-    });
+    await addDoc(collection(db, "messages"), payload);
+    clearReply();
   } catch (err) {
     input.value = text; // ibalik ang message para hindi mawala
     autoGrow();
@@ -239,5 +476,81 @@ input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
     $("chat-form").requestSubmit();
+  }
+});
+
+// ----- Hold (o right-click) sa message para mag-reply -----
+let pressTimer = null;
+let pressStart = null;
+
+function cancelPress() {
+  clearTimeout(pressTimer);
+  pressTimer = null;
+  pressStart = null;
+}
+
+messages.addEventListener("pointerdown", (e) => {
+  const row = e.target.closest("[data-text]");
+  if (!row || e.button !== 0) return;
+  pressStart = { x: e.clientX, y: e.clientY };
+  pressTimer = setTimeout(() => {
+    showReplyPopup(row);
+    cancelPress();
+  }, 500);
+});
+
+messages.addEventListener("pointermove", (e) => {
+  if (!pressStart) return;
+  if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) {
+    cancelPress(); // inilipat ang daliri, hindi talaga hold
+  }
+});
+
+messages.addEventListener("pointerup", cancelPress);
+messages.addEventListener("pointercancel", cancelPress);
+messages.addEventListener("pointerleave", cancelPress);
+
+messages.addEventListener("contextmenu", (e) => {
+  const row = e.target.closest("[data-text]");
+  if (!row) return;
+  e.preventDefault();
+  showReplyPopup(row);
+  cancelPress();
+});
+
+document.addEventListener("pointerdown", (e) => {
+  if (!replyPopup.hidden && !replyPopup.contains(e.target)) hideReplyPopup();
+});
+messages.addEventListener("scroll", hideReplyPopup);
+
+// ----- Double tap sa message = heart react (tap ulit para tanggalin) -----
+let lastTap = { id: null, time: 0 };
+
+async function toggleHeart(id) {
+  const user = auth.currentUser;
+  if (!id || !user) return;
+  const row = messages.querySelector('[data-id="' + id + '"]');
+  const already = row && row.dataset.reacted === "1";
+  try {
+    await updateDoc(doc(db, "messages", id), {
+      ["reactions." + user.uid]: already ? deleteField() : "❤️",
+    });
+  } catch (err) {
+    guardPaused = true;
+    alert("Cant react: " + err.code);
+    setTimeout(() => (guardPaused = false), 300);
+  }
+}
+
+messages.addEventListener("pointerup", (e) => {
+  const row = e.target.closest("[data-id]");
+  if (!row || e.button !== 0) return;
+  if (!replyPopup.hidden) return; // galing sa hold-to-reply, hindi tap
+  const now = Date.now();
+  if (lastTap.id === row.dataset.id && now - lastTap.time < 350) {
+    lastTap = { id: null, time: 0 };
+    toggleHeart(row.dataset.id);
+  } else {
+    lastTap = { id: row.dataset.id, time: now };
   }
 });

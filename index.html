@@ -44,7 +44,7 @@
           type="submit"
           class="h-11 rounded-xl bg-blue-600 text-base font-medium text-white active:bg-blue-700 disabled:opacity-50"
         >
-          Login na tayo, Baby!
+          Login
         </button>
         <p id="login-error" class="min-h-[1.25rem] text-sm text-red-500"></p>
       </form>
@@ -111,6 +111,64 @@
         class="flex-1 space-y-2 overflow-y-auto bg-slate-50 px-3 py-4"
       ></main>
 
+      <!-- Reply preview -->
+      <div
+        id="reply-bar"
+        hidden
+        class="flex items-center gap-2.5 border-t border-slate-200 bg-white px-3 py-2"
+      >
+        <span class="h-9 w-1 shrink-0 rounded-full bg-[#0084ff]"></span>
+        <div class="min-w-0 flex-1">
+          <div
+            id="reply-name"
+            class="truncate text-xs font-semibold text-[#0084ff]"
+          ></div>
+          <div id="reply-text" class="truncate text-xs text-slate-500"></div>
+        </div>
+        <button
+          id="reply-cancel"
+          type="button"
+          aria-label="Cancel reply"
+          class="shrink-0 rounded-full p-1.5 text-slate-400 active:bg-slate-100"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-5 w-5"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <button
+        id="reply-popup"
+        hidden
+        type="button"
+        class="fixed z-50 flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-lg active:bg-slate-50"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4 text-[#0084ff]"
+        >
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10a6 6 0 0 1 6 6v5" />
+        </svg>
+        Reply
+      </button>
+
       <!-- Input -->
       <form
         id="chat-form"
@@ -120,7 +178,7 @@
           id="input"
           rows="1"
           placeholder="Mag type ka dito, baby"
-          class="max-h-33 min-h-[44px] flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+          class="max-h-33 min-h-[44px] flex-1 resize-none overflow-y-auto rounded-xl border border-slate-300 px-3 py-2.5 text-base [scrollbar-width:none] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 [&::-webkit-scrollbar]:hidden"
         ></textarea>
         <button
           id="send-btn"

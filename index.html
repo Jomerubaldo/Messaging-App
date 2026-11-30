@@ -11,42 +11,94 @@
   </head>
   <body id="main-bg">
     <!-- LOGIN -->
+    <!-- LOGIN -->
     <div
       id="login-view"
       hidden
-      class="mx-auto flex h-dvh max-w-xl flex-col justify-center bg-white px-6 shadow-sm"
+      class="flex min-h-dvh items-center justify-center bg-white px-4"
     >
-      <form id="login-form" class="flex flex-col gap-3">
-        <div class="flex justify-center items-center pb-5">
-          <img
-            src="e9e65c2b-a050-4634-a5b9-301c2320591e.jpeg"
-            alt=""
-            class="rounded-full w-30 h-30"
-          />
+      <form
+        id="login-form"
+        class="w-full max-w-[450px] rounded-lg border border-slate-300 bg-white px-10 pb-9 pt-12"
+      >
+        <!-- Logo -->
+        <div class="text-center text-[28px] font-medium tracking-tight">
+          <span class="text-[#4285f4]">G</span
+          ><span class="text-[#ea4335]">o</span
+          ><span class="text-[#fbbc05]">o</span
+          ><span class="text-[#4285f4]">g</span
+          ><span class="text-[#34a853]">l</span
+          ><span class="text-[#ea4335]">e</span>
         </div>
-        <input
-          id="email"
-          type="email"
-          autocomplete="username"
-          placeholder="Email"
-          required
-          class="h-11 rounded-xl border border-slate-300 px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-        />
-        <input
-          id="password"
-          type="password"
-          autocomplete="current-password"
-          placeholder="Password"
-          required
-          class="h-11 rounded-xl border border-slate-300 px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-        />
-        <button
-          type="submit"
-          class="h-11 rounded-xl bg-blue-600 text-base font-medium text-white active:bg-blue-700 disabled:opacity-50"
+
+        <h1 class="mt-4 text-center text-2xl font-normal text-slate-800">
+          Sign in
+        </h1>
+        <p class="mt-2 text-center text-base text-slate-700">
+          to continue to Gmail
+        </p>
+
+        <!-- Email -->
+        <div class="relative mt-8">
+          <input
+            id="email"
+            type="email"
+            autocomplete="username"
+            placeholder=" "
+            required
+            class="peer h-14 w-full rounded-md border border-slate-400 px-4 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+          />
+          <label
+            for="email"
+            class="pointer-events-none absolute left-3 top-4 bg-white px-1 text-base text-slate-600 transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-blue-600! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+          >
+            Email or phone
+          </label>
+        </div>
+
+        <a href="#" class="mt-2 inline-block text-sm font-medium text-[#1a73e8]"
+          >Forgot email?</a
         >
-          Login
-        </button>
-        <p id="login-error" class="min-h-[1.25rem] text-sm text-red-500"></p>
+
+        <!-- Password -->
+        <div class="relative mt-6">
+          <input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder=" "
+            required
+            class="peer h-14 w-full rounded-md border border-slate-400 px-4 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+          />
+          <label
+            for="password"
+            class="pointer-events-none absolute left-3 top-4 bg-white px-1 text-base text-slate-600 transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-blue-600! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+          >
+            Password
+          </label>
+        </div>
+
+        <p class="mt-8 text-sm leading-5 text-slate-600">
+          Not your computer? Use Guest mode to sign in privately.
+          <a href="#" class="font-medium text-[#1a73e8]">Learn more</a>
+        </p>
+
+        <p
+          id="login-error"
+          class="mt-3 min-h-[1.25rem] text-sm text-red-500"
+        ></p>
+
+        <div class="mt-6 flex items-center justify-between">
+          <a href="#" class="text-sm font-medium text-[#1a73e8]"
+            >Create account</a
+          >
+          <button
+            type="submit"
+            class="h-9 rounded bg-[#1a73e8] px-6 text-sm font-medium text-white hover:bg-[#1765cc] hover:shadow active:bg-[#185abc] disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
       </form>
     </div>
 

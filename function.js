@@ -356,7 +356,7 @@ $("login-form").addEventListener("submit", async (e) => {
       "auth/invalid-email",
     ];
     $("login-error").textContent = bad.includes(err.code)
-      ? "Wrong email or password."
+      ? `Wrong password. Try again or click "Forgot password?" for more options.`
       : "You are not login: " + err.code;
   } finally {
     btn.disabled = false;

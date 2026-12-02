@@ -20,6 +20,7 @@ import {
   doc,
   updateDoc,
   deleteField,
+  writeBatch,
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -209,7 +210,17 @@ function formatTime(value) {
   return timeFormatter.format(date); // hal.: "1:00 PM"
 }
 
-function addMessage(text, mine, sender, createdAt, uid, reply, id, reactions) {
+function addMessage(
+  text,
+  mine,
+  sender,
+  createdAt,
+  uid,
+  reply,
+  id,
+  reactions,
+  status,
+) {
   const reactionUids = Object.keys(reactions || {});
   const myUidNow = auth.currentUser ? auth.currentUser.uid : "";
   const row = document.createElement("div");
@@ -326,6 +337,14 @@ function addMessage(text, mine, sender, createdAt, uid, reply, id, reactions) {
   }
 
   col.appendChild(bubble);
+  // Delivered / Seen label sa ilalim ng bubble
+  if (status) {
+    const st = document.createElement("div");
+    st.className =
+      "mt-1 text-[11px] text-slate-400 " + (reactionUids.length ? "pt-3" : "");
+    st.textContent = status;
+    col.appendChild(st);
+  }
   row.appendChild(col);
   messages.appendChild(row);
 }
@@ -365,6 +384,35 @@ $("login-form").addEventListener("submit", async (e) => {
 
 $("logout").addEventListener("click", () => signOut(auth));
 
+// ----- Seen tracking -----
+const seenInFlight = new Set();
+
+async function markSeen(docs, user) {
+  // Bukas lang at nakikita ang chat saka mamamarkahan
+  if (document.visibilityState !== "visible") return;
+
+  const batch = writeBatch(db);
+  let count = 0;
+
+  docs.forEach((d) => {
+    const m = d.data();
+    if (m.uid === user.uid) return; // sarili kong message, skip
+    if (m.seenBy && m.seenBy[user.uid]) return; // seen na
+    if (d.metadata.hasPendingWrites || seenInFlight.has(d.id)) return;
+
+    seenInFlight.add(d.id);
+    batch.update(d.ref, { ["seenBy." + user.uid]: serverTimestamp() });
+    count++;
+  });
+
+  if (!count) return;
+  try {
+    await batch.commit();
+  } catch (_) {
+    seenInFlight.clear(); // para ma-retry sa susunod na snapshot
+  }
+}
+
 // ----- Auth state -----
 onAuthStateChanged(auth, async (user) => {
   if (unsubscribe) {
@@ -372,6 +420,7 @@ onAuthStateChanged(auth, async (user) => {
     unsubscribe = null;
   }
   messages.innerHTML = "";
+  seenInFlight.clear();
 
   if (!user) {
     $("login-form").reset();
@@ -407,8 +456,29 @@ onAuthStateChanged(auth, async (user) => {
         showEmpty();
         return;
       }
-      snap.forEach((d) => {
+      const docs = snap.docs;
+
+      // Hanapin ang huling message ko
+      let lastMineIdx = -1;
+      docs.forEach((d, i) => {
+        if (d.data().uid === user.uid) lastMineIdx = i;
+      });
+
+      docs.forEach((d, i) => {
         const m = d.data();
+
+        let status = "";
+        if (i === lastMineIdx) {
+          const seenByOther = Object.keys(m.seenBy || {}).some(
+            (u) => u !== user.uid,
+          );
+          status = d.metadata.hasPendingWrites
+            ? "Sending…"
+            : seenByOther
+              ? "Seen"
+              : "Delivered";
+        }
+
         addMessage(
           m.text,
           m.uid === user.uid,
@@ -418,8 +488,11 @@ onAuthStateChanged(auth, async (user) => {
           m.replyTo,
           d.id,
           m.reactions,
+          status,
         );
       });
+
+      markSeen(docs, user); // markahan ang mga nabasa ko na
 
       if (firstSnapshot || wasNearBottom) {
         messages.scrollTop = messages.scrollHeight;

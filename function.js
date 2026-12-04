@@ -39,6 +39,16 @@ setPersistence(auth, browserSessionPersistence);
 const db = getFirestore(app);
 
 const $ = (id) => document.getElementById(id);
+
+// ----- Display names (privacy aliases) -----
+// Totoong pangalan sa account/Firestore -> simpleng pangalan sa UI.
+function displayName(name) {
+  const clean = String(name || "").trim();
+  const key = clean.toLowerCase();
+  if (key.startsWith("jomer")) return "John";
+  if (key.startsWith("cristine")) return "Jane";
+  return clean;
+}
 const loginView = $("login-view");
 const chatView = $("chat-view");
 const messages = $("messages");
@@ -52,7 +62,9 @@ const replyText = $("reply-text");
 const replyPopup = $("reply-popup");
 const toastRoot = $("toast-root");
 const nameDialog = $("name-dialog");
-const logoutDialog = $("logout-dialog");
+const themeToggle = $("theme-toggle");
+const themeIconSun = $("icon-sun");
+const themeIconMoon = $("icon-moon");
 
 let unsubscribe = null;
 let replyTo = null;
@@ -240,7 +252,7 @@ function clearReply() {
 }
 
 function startReply(text, sender, uid) {
-  replyTo = { text, sender: sender || "Ako", uid: uid || "" };
+  replyTo = { text, sender: displayName(sender) || "Ako", uid: uid || "" };
   replyName.textContent = "Replying to " + replyTo.sender;
   replyText.textContent = text;
   replyBar.hidden = false;
@@ -398,10 +410,12 @@ function addMessage(
   row.dataset.uid = uid || "";
 
   if (!mine) {
+    // Generic user icon para hindi makilala kung sino ang kausap.
     const avatar = document.createElement("div");
     avatar.className =
-      "mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground ring-1 ring-border";
-    avatar.textContent = (sender || "?").trim().charAt(0).toUpperCase() || "?";
+      "mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground ring-1 ring-border";
+    avatar.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
     row.appendChild(avatar);
   }
 
@@ -415,7 +429,8 @@ function addMessage(
   if (reply) {
     const myUid = auth.currentUser ? auth.currentUser.uid : "";
     const repliedToMine = reply.uid && reply.uid === myUid;
-    const them = reply.sender || "Ako";
+    const them = displayName(reply.sender) || "Ako";
+    const who = displayName(sender) || "They";
 
     let labelText;
     if (mine) {
@@ -424,10 +439,8 @@ function addMessage(
         : "You replied to " + them;
     } else {
       labelText = repliedToMine
-        ? (sender || "They") + " replied to you"
-        : (sender || "They") +
-          " replied to " +
-          (reply.uid === uid ? "themselves" : them);
+        ? who + " replied to you"
+        : who + " replied to " + (reply.uid === uid ? "themselves" : them);
     }
 
     const quote = document.createElement("div");
@@ -462,10 +475,10 @@ function addMessage(
       : "rounded-bl-md border border-border bg-card text-card-foreground");
   bubble.dataset.bubble = "1";
 
-  if (!mine && sender) {
+  if (!mine && displayName(sender)) {
     const name = document.createElement("div");
     name.className = "mb-0.5 text-[11px] font-semibold text-primary";
-    name.textContent = sender;
+    name.textContent = displayName(sender);
     bubble.appendChild(name);
   }
 
@@ -627,27 +640,39 @@ function askName() {
   });
 }
 
-// ----- Logout dialog (replaces instant sign-out) -----
-function openLogoutDialog() {
-  logoutDialog.hidden = false;
-  requestAnimationFrame(() => $("logout-cancel").focus());
+// ----- Theme (light / dark, naka-save sa localStorage) -----
+const THEME_KEY = "ourspace-theme";
+
+function applyTheme(theme, persist) {
+  const dark = theme === "dark";
+  document.documentElement.classList.toggle("dark", dark);
+  themeIconSun.classList.toggle("hidden", !dark);
+  themeIconMoon.classList.toggle("hidden", dark);
+  themeToggle.setAttribute("aria-pressed", String(dark));
+  themeToggle.setAttribute(
+    "aria-label",
+    dark ? "Switch to light mode" : "Switch to dark mode",
+  );
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#0a0a0a" : "#ffffff");
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+    } catch (_) {}
+  }
 }
 
-function closeLogoutDialog() {
-  logoutDialog.hidden = true;
-}
+// Ang inline script sa <head> ang nag-add ng "dark" bago mag-paint.
+applyTheme(
+  document.documentElement.classList.contains("dark") ? "dark" : "light",
+  false,
+);
 
-$("logout").addEventListener("click", openLogoutDialog);
-$("logout-cancel").addEventListener("click", closeLogoutDialog);
-$("logout-confirm").addEventListener("click", () => {
-  closeLogoutDialog();
-  signOut(auth);
-});
-document
-  .querySelector("[data-logout-backdrop]")
-  .addEventListener("click", closeLogoutDialog);
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !logoutDialog.hidden) closeLogoutDialog();
+themeToggle.addEventListener("click", () => {
+  applyTheme(
+    document.documentElement.classList.contains("dark") ? "light" : "dark",
+    true,
+  );
 });
 
 // ----- Seen tracking -----
@@ -718,7 +743,11 @@ onAuthStateChanged(auth, async (user) => {
     if (auth.currentUser !== user) return;
   }
 
-  const q = query(collection(db, "messages"), orderBy("createdAt"), limit(200));
+  const q = query(
+    collection(db, "messages"),
+    orderBy("createdAt", "desc"),
+    limit(200),
+  );
   let firstSnapshot = true;
   unsubscribe = onSnapshot(
     q,
@@ -735,7 +764,7 @@ onAuthStateChanged(auth, async (user) => {
         firstSnapshot = false;
         return;
       }
-      const docs = snap.docs;
+      const docs = [...snap.docs].reverse(); // desc ang query; balik sa oldest → newest
 
       // Hanapin ang huling message ko
       let lastMineIdx = -1;
@@ -816,7 +845,7 @@ $("chat-form").addEventListener("submit", async (e) => {
   const payload = {
     text,
     uid: user.uid,
-    sender: user.displayName || "Ako",
+    sender: displayName(user.displayName) || "Ako",
     createdAt: serverTimestamp(),
   };
   if (replyTo) payload.replyTo = replyTo;

@@ -8,6 +8,16 @@
     />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#ffffff" />
+    <!-- Ilagay agad ang theme bago mag-paint para walang flash. -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem("ourspace-theme") === "dark") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (_) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,7 +26,7 @@
     />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
-    <!-- shadcn-style design tokens (light only) -->
+    <!-- shadcn-style design tokens (light + dark) -->
     <style type="text/tailwindcss">
       @theme inline {
         --font-sans:
@@ -71,6 +81,29 @@
         --radius: 0.75rem;
       }
 
+      html.dark {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --card-foreground: oklch(0.985 0 0);
+        --popover: oklch(0.205 0 0);
+        --popover-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.62 0.21 260);
+        --primary-foreground: oklch(0.985 0 0);
+        --secondary: oklch(0.269 0 0);
+        --secondary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --accent-foreground: oklch(0.985 0 0);
+        --destructive: oklch(0.704 0.191 22.216);
+        --destructive-foreground: oklch(0.985 0 0);
+        --border: oklch(1 0 0 / 12%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.62 0.21 260);
+        color-scheme: dark;
+      }
+
       html {
         -webkit-text-size-adjust: 100%;
         color-scheme: light;
@@ -120,6 +153,16 @@
       }
       .chat-scroll::-webkit-scrollbar-thumb:hover {
         background: oklch(0.78 0 0);
+      }
+
+      html.dark .chat-scroll {
+        scrollbar-color: oklch(0.4 0 0) transparent;
+      }
+      html.dark .chat-scroll::-webkit-scrollbar-thumb {
+        background: oklch(0.4 0 0);
+      }
+      html.dark .chat-scroll::-webkit-scrollbar-thumb:hover {
+        background: oklch(0.5 0 0);
       }
 
       .reply-highlight {
@@ -273,7 +316,7 @@
           />
           <label
             for="email"
-            class="pointer-events-none absolute left-3 top-3.5 bg-card px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+            class="pointer-events-none absolute left-3 top-3.5 bg-background px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
           >
             Email or phone
           </label>
@@ -295,7 +338,7 @@
           />
           <label
             for="password"
-            class="pointer-events-none absolute left-3 top-3.5 bg-card px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+            class="pointer-events-none absolute left-3 top-3.5 bg-background px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
           >
             Password
           </label>
@@ -453,12 +496,15 @@
         </div>
 
         <button
-          id="logout"
+          id="theme-toggle"
           type="button"
-          aria-label="Log out"
+          aria-label="Switch to dark mode"
+          aria-pressed="false"
           class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
+          <!-- Moon: nakikita sa light mode (pindutin para mag-dark) -->
           <svg
+            id="icon-moon"
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
             fill="none"
@@ -469,9 +515,30 @@
             class="h-5 w-5"
             aria-hidden="true"
           >
-            <path d="m16 17 5-5-5-5" />
-            <path d="M21 12H9" />
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+          <!-- Sun: nakikita sa dark mode (pindutin para mag-light) -->
+          <svg
+            id="icon-sun"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="hidden h-5 w-5"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
           </svg>
         </button>
       </header>
@@ -676,69 +743,6 @@
           </button>
         </div>
       </form>
-    </div>
-
-    <!-- ============================= LOGOUT DIALOG ============================= -->
-    <div
-      id="logout-dialog"
-      hidden
-      class="fixed inset-0 z-[90] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="logout-title"
-    >
-      <button
-        type="button"
-        data-logout-backdrop
-        tabindex="-1"
-        aria-label="Close"
-        class="fade-in absolute inset-0 cursor-default bg-foreground/30 backdrop-blur-sm"
-      ></button>
-      <div
-        class="dialog-in relative w-full max-w-sm rounded-2xl border border-border bg-background p-6 shadow-2xl"
-      >
-        <div
-          class="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="h-5 w-5"
-            aria-hidden="true"
-          >
-            <path d="m16 17 5-5-5-5" />
-            <path d="M21 12H9" />
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          </svg>
-        </div>
-        <h2 id="logout-title" class="mt-4 text-lg font-semibold tracking-tight">
-          Log out?
-        </h2>
-        <p class="mt-1 text-sm text-muted-foreground">
-          You'll need to sign in again to get back to your messages.
-        </p>
-        <div class="mt-5 flex items-center justify-end gap-2">
-          <button
-            id="logout-cancel"
-            type="button"
-            class="inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Cancel
-          </button>
-          <button
-            id="logout-confirm"
-            type="button"
-            class="inline-flex h-10 items-center justify-center rounded-lg bg-destructive px-4 text-sm font-medium text-destructive-foreground shadow-sm transition hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            Log out
-          </button>
-        </div>
-      </div>
     </div>
 
     <!-- ============================= TOASTS ============================= -->

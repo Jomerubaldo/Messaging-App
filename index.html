@@ -8,16 +8,6 @@
     />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#ffffff" />
-    <!-- Ilagay agad ang theme bago mag-paint para walang flash. -->
-    <script>
-      (function () {
-        try {
-          if (localStorage.getItem("ourspace-theme") === "dark") {
-            document.documentElement.classList.add("dark");
-          }
-        } catch (_) {}
-      })();
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -279,7 +269,7 @@
     >
       <form
         id="login-form"
-        class="w-full max-w-[450px] rounded-2xl border border-border bg-card px-6 py-8 shadow-sm sm:px-10 sm:pb-9 sm:pt-12"
+        class="w-full max-w-[450px] rounded-lg border border-border bg-card px-6 py-8 shadow-sm sm:px-10 sm:pb-9 sm:pt-12"
       >
         <!-- Logo -->
         <div
@@ -312,11 +302,11 @@
             spellcheck="false"
             placeholder=" "
             required
-            class="peer h-12 w-full rounded-lg border border-input bg-background px-3.5 text-[15px] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            class="peer h-14 w-full rounded border border-input bg-background px-3.5 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <label
             for="email"
-            class="pointer-events-none absolute left-3 top-3.5 bg-background px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+            class="pointer-events-none absolute left-3 top-4 bg-background px-1 text-base text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
           >
             Email or phone
           </label>
@@ -334,11 +324,11 @@
             autocomplete="current-password"
             placeholder=" "
             required
-            class="peer h-12 w-full rounded-lg border border-input bg-background px-3.5 pr-11 text-[15px] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            class="peer h-14 w-full rounded border border-input bg-background px-3.5 pr-11 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <label
             for="password"
-            class="pointer-events-none absolute left-3 top-3.5 bg-background px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+            class="pointer-events-none absolute left-3 top-4 bg-background px-1 text-base text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
           >
             Password
           </label>
@@ -346,7 +336,7 @@
             id="toggle-password"
             type="button"
             aria-label="Show password"
-            class="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            class="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <svg
               id="eye-open"
@@ -394,7 +384,7 @@
           id="login-error"
           hidden
           role="alert"
-          class="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+          class="mt-4 flex items-start gap-2 rounded border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -426,7 +416,7 @@
           <button
             id="login-btn"
             type="submit"
-            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-60"
+            class="inline-flex h-9 items-center justify-center gap-2 rounded bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none"
           >
             <svg
               id="login-spinner"
@@ -449,7 +439,7 @@
                 d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"
               ></path>
             </svg>
-            <span>Next</span>
+            <span id="login-label">Next</span>
           </button>
         </div>
       </form>

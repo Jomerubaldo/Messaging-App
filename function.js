@@ -143,7 +143,10 @@ window.addEventListener("pageshow", (e) => {
 function show(view) {
   loginView.hidden = view !== "login";
   chatView.hidden = view !== "chat";
-  document.body.classList.toggle("chat-open", view === "chat");
+  const isChat = view === "chat";
+  document.body.classList.toggle("chat-open", isChat);
+  // Laging light ang login; ang chat lang ang sumusunod sa saved theme.
+  applyTheme(isChat ? getTheme() : "light");
 }
 
 function showEmpty() {
@@ -546,13 +549,18 @@ input.addEventListener("input", () => {
 });
 
 // ----- Login -----
+function setLoginLoading(on) {
+  const btn = $("login-btn");
+  btn.disabled = on;
+  btn.setAttribute("aria-busy", on ? "true" : "false");
+  $("login-spinner").classList.toggle("hidden", !on);
+  $("login-label").classList.toggle("hidden", on);
+}
+
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const btn = $("login-btn");
-  const spinner = $("login-spinner");
   hideLoginError();
-  btn.disabled = true;
-  spinner.classList.remove("hidden");
+  setLoginLoading(true);
   try {
     await signInWithEmailAndPassword(
       auth,
@@ -571,9 +579,7 @@ $("login-form").addEventListener("submit", async (e) => {
         ? `Wrong password. Try again or click "Forgot password?" for more options.`
         : "You are not login: " + err.code,
     );
-  } finally {
-    btn.disabled = false;
-    spinner.classList.add("hidden");
+    setLoginLoading(false);
   }
 });
 
@@ -643,7 +649,15 @@ function askName() {
 // ----- Theme (light / dark, naka-save sa localStorage) -----
 const THEME_KEY = "ourspace-theme";
 
-function applyTheme(theme, persist) {
+function getTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch (_) {
+    return "light";
+  }
+}
+
+function applyTheme(theme) {
   const dark = theme === "dark";
   document.documentElement.classList.toggle("dark", dark);
   themeIconSun.classList.toggle("hidden", !dark);
@@ -655,24 +669,14 @@ function applyTheme(theme, persist) {
   );
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", dark ? "#0a0a0a" : "#ffffff");
-  if (persist) {
-    try {
-      localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
-    } catch (_) {}
-  }
 }
 
-// Ang inline script sa <head> ang nag-add ng "dark" bago mag-paint.
-applyTheme(
-  document.documentElement.classList.contains("dark") ? "dark" : "light",
-  false,
-);
-
 themeToggle.addEventListener("click", () => {
-  applyTheme(
-    document.documentElement.classList.contains("dark") ? "light" : "dark",
-    true,
-  );
+  const next = getTheme() === "dark" ? "light" : "dark";
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch (_) {}
+  applyTheme(next);
 });
 
 // ----- Seen tracking -----
@@ -718,6 +722,7 @@ onAuthStateChanged(auth, async (user) => {
     if (cancelNameDialog) cancelNameDialog();
     $("login-form").reset();
     hideLoginError();
+    setLoginLoading(false);
     clearReply();
     input.value = "";
     autoGrow();

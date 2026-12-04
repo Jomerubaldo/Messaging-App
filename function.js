@@ -45,8 +45,8 @@ const $ = (id) => document.getElementById(id);
 function displayName(name) {
   const clean = String(name || "").trim();
   const key = clean.toLowerCase();
-  if (key.startsWith("jomer")) return "John";
-  if (key.startsWith("cristine")) return "Jane";
+  if (key.startsWith("jomer")) return "Jomer";
+  if (key.startsWith("cristine")) return "Cristine";
   return clean;
 }
 const loginView = $("login-view");

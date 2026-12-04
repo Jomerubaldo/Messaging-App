@@ -1,27 +1,248 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="h-full">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <style type="text/tailwindcss"></style>
+
+    <!-- shadcn-style design tokens (light only) -->
+    <style type="text/tailwindcss">
+      @theme inline {
+        --font-sans:
+          "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --color-background: var(--background);
+        --color-foreground: var(--foreground);
+        --color-card: var(--card);
+        --color-card-foreground: var(--card-foreground);
+        --color-popover: var(--popover);
+        --color-popover-foreground: var(--popover-foreground);
+        --color-primary: var(--primary);
+        --color-primary-foreground: var(--primary-foreground);
+        --color-secondary: var(--secondary);
+        --color-secondary-foreground: var(--secondary-foreground);
+        --color-muted: var(--muted);
+        --color-muted-foreground: var(--muted-foreground);
+        --color-accent: var(--accent);
+        --color-accent-foreground: var(--accent-foreground);
+        --color-destructive: var(--destructive);
+        --color-destructive-foreground: var(--destructive-foreground);
+        --color-border: var(--border);
+        --color-input: var(--input);
+        --color-ring: var(--ring);
+        --radius-sm: calc(var(--radius) - 4px);
+        --radius-md: calc(var(--radius) - 2px);
+        --radius-lg: var(--radius);
+        --radius-xl: calc(var(--radius) + 4px);
+      }
+    </style>
+
+    <style>
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --card-foreground: oklch(0.145 0 0);
+        --popover: oklch(1 0 0);
+        --popover-foreground: oklch(0.145 0 0);
+        --primary: oklch(0.56 0.23 260);
+        --primary-foreground: oklch(0.985 0 0);
+        --secondary: oklch(0.97 0 0);
+        --secondary-foreground: oklch(0.205 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.556 0 0);
+        --accent: oklch(0.97 0 0);
+        --accent-foreground: oklch(0.205 0 0);
+        --destructive: oklch(0.577 0.245 27.325);
+        --destructive-foreground: oklch(0.985 0 0);
+        --border: oklch(0.922 0 0);
+        --input: oklch(0.922 0 0);
+        --ring: oklch(0.56 0.23 260);
+        --radius: 0.75rem;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+        color-scheme: light;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background-color: var(--background);
+        color: var(--foreground);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      * {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Tailwind utilities can override the native hidden attribute — force it. */
+      [hidden] {
+        display: none !important;
+      }
+
+      .chat-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: oklch(0.85 0 0) transparent;
+        overscroll-behavior: contain;
+      }
+      .chat-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .chat-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .chat-scroll::-webkit-scrollbar-thumb {
+        background: oklch(0.87 0 0);
+        border-radius: 9999px;
+      }
+      .chat-scroll::-webkit-scrollbar-thumb:hover {
+        background: oklch(0.78 0 0);
+      }
+
+      .reply-highlight {
+        box-shadow:
+          0 0 0 2px var(--background),
+          0 0 0 4px color-mix(in oklab, var(--primary) 30%, transparent);
+      }
+
+      @media (min-width: 640px) {
+        body.chat-open {
+          background-color: var(--muted);
+        }
+      }
+
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes dialog-in {
+        from {
+          opacity: 0;
+          transform: translateY(8px) scale(0.97);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes pop-in {
+        from {
+          opacity: 0;
+          transform: scale(0.7);
+        }
+        60% {
+          transform: scale(1.05);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      @keyframes message-in {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes toast-in {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes toast-out {
+        to {
+          opacity: 0;
+          transform: translateY(6px) scale(0.98);
+        }
+      }
+
+      .fade-in {
+        animation: fade-in 0.15s ease-out both;
+      }
+      .dialog-in {
+        animation: dialog-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .pop-in {
+        animation: pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .message-in {
+        animation: message-in 0.18s ease-out both;
+      }
+      .toast-in {
+        animation: toast-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .toast-out {
+        animation: toast-out 0.18s ease-in both;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+
     <script type="module" src="function.js"></script>
     <title>Home - Classroom</title>
   </head>
-  <body id="main-bg">
-    <!-- LOGIN -->
+
+  <body class="min-h-dvh bg-background text-foreground antialiased">
+    <!-- ============================= LOGIN ============================= -->
     <div
       id="login-view"
       hidden
-      class="flex min-h-dvh items-center justify-center bg-white px-4"
+      class="flex min-h-dvh items-center justify-center bg-background px-4 py-8"
     >
       <form
         id="login-form"
-        class="w-full max-w-[450px] rounded-lg border border-slate-300 bg-white px-10 pb-9 pt-12"
+        class="w-full max-w-[450px] rounded-2xl border border-border bg-card px-6 py-8 shadow-sm sm:px-10 sm:pb-9 sm:pt-12"
       >
         <!-- Logo -->
-        <div class="text-center text-[28px] font-medium tracking-tight">
+        <div
+          class="select-none text-center text-[28px] font-medium tracking-tight"
+          aria-label="Google"
+        >
           <span class="text-[#4285f4]">G</span
           ><span class="text-[#ea4335]">o</span
           ><span class="text-[#fbbc05]">o</span
@@ -30,10 +251,10 @@
           ><span class="text-[#ea4335]">e</span>
         </div>
 
-        <h1 class="mt-4 text-center text-2xl font-normal text-slate-800">
+        <h1 class="mt-4 text-center text-2xl font-normal text-foreground">
           Sign in
         </h1>
-        <p class="mt-2 text-center text-base text-slate-700">
+        <p class="mt-2 text-center text-base text-muted-foreground">
           with your Google Account
         </p>
 
@@ -43,21 +264,24 @@
             id="email"
             type="email"
             autocomplete="username"
+            inputmode="email"
+            autocapitalize="none"
+            spellcheck="false"
             placeholder=" "
             required
-            class="peer h-14 w-full rounded-md border border-slate-400 px-4 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            class="peer h-12 w-full rounded-lg border border-input bg-background px-3.5 text-[15px] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <label
             for="email"
-            class="pointer-events-none absolute left-3 top-4 bg-white px-1 text-base text-slate-600 transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-blue-600! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+            class="pointer-events-none absolute left-3 top-3.5 bg-card px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
           >
             Email or phone
           </label>
         </div>
 
-        <a href="#" class="mt-2 inline-block text-sm font-medium text-[#1a73e8]"
-          >Forgot email?</a
-        >
+        <a href="#" class="mt-2 inline-block text-sm font-medium text-primary">
+          Forgot email?
+        </a>
 
         <!-- Password -->
         <div class="relative mt-6">
@@ -67,87 +291,183 @@
             autocomplete="current-password"
             placeholder=" "
             required
-            class="peer h-14 w-full rounded-md border border-slate-400 px-4 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            class="peer h-12 w-full rounded-lg border border-input bg-background px-3.5 pr-11 text-[15px] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <label
             for="password"
-            class="pointer-events-none absolute left-3 top-4 bg-white px-1 text-base text-slate-600 transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-blue-600! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
+            class="pointer-events-none absolute left-3 top-3.5 bg-card px-1 text-[15px] text-muted-foreground transition-all peer-focus:-top-2.5! peer-focus:text-xs! peer-focus:text-primary! peer-not-placeholder-shown:-top-2.5 peer-not-placeholder-shown:text-xs"
           >
             Password
           </label>
-        </div>
-
-        <p
-          id="login-error"
-          class="mt-3 min-h-[1.25rem] text-sm text-red-500"
-        ></p>
-
-        <p class="mt-8 text-sm leading-5 text-slate-600">
-          Not your computer? Use Guest mode to sign in privately.
-          <a href="#" class="font-medium text-[#1a73e8]">Learn more</a>
-        </p>
-
-        <div class="mt-6 flex items-center justify-between">
-          <a href="#" class="text-sm font-medium text-[#1a73e8]"
-            >Create account</a
-          >
           <button
-            type="submit"
-            class="h-9 rounded bg-[#1a73e8] px-6 text-sm font-medium text-white hover:bg-[#1765cc] hover:shadow active:bg-[#185abc] disabled:opacity-50"
+            id="toggle-password"
+            type="button"
+            aria-label="Show password"
+            class="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Next
-          </button>
-        </div>
-      </form>
-    </div>
-
-    <!-- CHAT -->
-    <div
-      id="chat-view"
-      hidden
-      class="mx-auto flex h-dvh max-w-xl flex-col bg-white shadow-sm"
-    >
-      <header
-        class="flex items-center justify-between border-b border-slate-200 px-4 py-3"
-      >
-        <div class="flex gap-1">
-          <span
-            ><svg
+            <svg
+              id="eye-open"
               xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
               viewBox="0 0 24 24"
               fill="none"
-              color="red"
               stroke="currentColor"
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
-              class="lucide lucide-heart-pulse preview-icon"
+              class="h-[18px] w-[18px]"
+              aria-hidden="true"
             >
               <path
-                d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+                d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
               />
-              <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></svg></span
-          ><span class="text-base text-red-400 font-semibold"> OurSpace </span>
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg
+              id="eye-off"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="hidden h-[18px] w-[18px]"
+              aria-hidden="true"
+            >
+              <path
+                d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"
+              />
+              <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+              <path
+                d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"
+              />
+              <path d="m2 2 20 20" />
+            </svg>
+          </button>
         </div>
-        <button
-          id="logout"
-          type="button"
-          aria-label="Log out"
-          class="text-red-400"
+
+        <!-- Inline error -->
+        <div
+          id="login-error"
+          hidden
+          role="alert"
+          class="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
-            class="lucide lucide-log-out preview-icon"
+            class="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+          </svg>
+          <span id="login-error-text"></span>
+        </div>
+
+        <p class="mt-6 text-sm leading-5 text-muted-foreground">
+          Not your computer? Use Guest mode to sign in privately.
+          <a href="#" class="font-medium text-primary">Learn more</a>
+        </p>
+
+        <div class="mt-6 flex items-center justify-between gap-4">
+          <a href="#" class="text-sm font-medium text-primary"
+            >Create account</a
+          >
+          <button
+            id="login-btn"
+            type="submit"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-60"
+          >
+            <svg
+              id="login-spinner"
+              class="hidden h-4 w-4 animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              ></circle>
+              <path
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"
+              ></path>
+            </svg>
+            <span>Next</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ============================= CHAT ============================= -->
+    <div
+      id="chat-view"
+      hidden
+      class="relative mx-auto flex h-dvh w-full max-w-2xl flex-col overflow-hidden bg-background sm:my-4 sm:h-[calc(100dvh-2rem)] sm:rounded-2xl sm:border sm:border-border sm:shadow-xl"
+    >
+      <header
+        class="z-20 flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md"
+      >
+        <div class="flex min-w-0 items-center gap-3">
+          <div
+            class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-5 w-5"
+              aria-hidden="true"
+            >
+              <path
+                d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+              />
+              <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+            </svg>
+          </div>
+          <div class="min-w-0 leading-tight">
+            <div class="truncate text-sm font-semibold tracking-tight">
+              OurSpace
+            </div>
+            <div class="truncate text-xs text-muted-foreground">
+              Just the two of us
+            </div>
+          </div>
+        </div>
+
+        <button
+          id="logout"
+          type="button"
+          aria-label="Log out"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-5 w-5"
+            aria-hidden="true"
           >
             <path d="m16 17 5-5-5-5" />
             <path d="M21 12H9" />
@@ -159,28 +479,33 @@
       <!-- Messages -->
       <main
         id="messages"
-        class="flex-1 space-y-2 overflow-y-auto bg-slate-50 px-3 py-4"
+        class="chat-scroll flex-1 space-y-1 overflow-y-auto overflow-x-hidden bg-muted/30 px-3 py-4 sm:px-4"
+        aria-live="polite"
+        aria-relevant="additions"
       ></main>
 
       <!-- Reply preview -->
       <div
         id="reply-bar"
         hidden
-        class="flex items-center gap-2.5 border-t border-slate-200 bg-white px-3 py-2"
+        class="flex shrink-0 items-center gap-2.5 border-t border-border bg-card px-3 py-2"
       >
-        <span class="h-9 w-1 shrink-0 rounded-full bg-[#0084ff]"></span>
+        <span class="h-9 w-1 shrink-0 rounded-full bg-primary"></span>
         <div class="min-w-0 flex-1">
           <div
             id="reply-name"
-            class="truncate text-xs font-semibold text-[#0084ff]"
+            class="truncate text-xs font-semibold text-primary"
           ></div>
-          <div id="reply-text" class="truncate text-xs text-slate-500"></div>
+          <div
+            id="reply-text"
+            class="truncate text-xs text-muted-foreground"
+          ></div>
         </div>
         <button
           id="reply-cancel"
           type="button"
           aria-label="Cancel reply"
-          class="shrink-0 rounded-full p-1.5 text-slate-400 active:bg-slate-100"
+          class="shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -191,6 +516,7 @@
             stroke-linecap="round"
             stroke-linejoin="round"
             class="h-5 w-5"
+            aria-hidden="true"
           >
             <path d="M18 6 6 18" />
             <path d="m6 6 12 12" />
@@ -198,85 +524,227 @@
         </button>
       </div>
 
-      <button
-        id="reply-popup"
-        hidden
-        type="button"
-        class="fixed z-50 flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-lg active:bg-slate-50"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="h-4 w-4 text-[#0084ff]"
-        >
-          <path d="M9 14 4 9l5-5" />
-          <path d="M4 9h10a6 6 0 0 1 6 6v5" />
-        </svg>
-        Reply
-      </button>
-
-      <!-- Input -->
+      <!-- Composer -->
       <form
         id="chat-form"
-        class="flex items-end gap-2 border-t border-slate-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        class="shrink-0 border-t border-border bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
-        <textarea
-          id="input"
-          rows="1"
-          placeholder="Mag type ka dito, baby"
-          class="max-h-33 min-h-[44px] flex-1 resize-none overflow-y-auto rounded-xl border border-slate-300 px-3 py-2.5 text-base [scrollbar-width:none] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 [&::-webkit-scrollbar]:hidden"
-        ></textarea>
-        <button
-          id="send-btn"
-          type="submit"
-          aria-label="Send"
-          class="flex h-11 w-11 items-center justify-center"
+        <div
+          class="flex items-end gap-2 rounded-2xl border border-input bg-background p-1.5 shadow-sm transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
         >
-          <svg
-            id="send-spinner"
-            class="hidden h-6 w-6 animate-spin"
-            viewBox="0 0 24 24"
-            fill="none"
-            color="blue"
+          <textarea
+            id="input"
+            rows="1"
+            placeholder="Mag type ka dito, baby"
+            class="max-h-40 min-h-10 flex-1 resize-none overflow-y-auto bg-transparent px-2.5 py-2 text-base text-foreground outline-none placeholder:text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          ></textarea>
+          <button
+            id="send-btn"
+            type="submit"
+            aria-label="Send"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40"
           >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-            ></path>
-          </svg>
-          <span id="send-label"
-            ><svg
-              xmlns="http://www.w3.org/2000/svg"
+            <svg
+              id="send-spinner"
+              class="hidden h-5 w-5 animate-spin"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-send preview-icon h-6 w-6"
-              color="blue"
+              aria-hidden="true"
             >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              ></circle>
               <path
-                d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
-              />
-              <path d="m21.854 2.147-10.94 10.939" /></svg
-          ></span>
-        </button>
+                class="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"
+              ></path>
+            </svg>
+            <span id="send-label">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path
+                  d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"
+                />
+                <path d="m21.854 2.147-10.94 10.939" />
+              </svg>
+            </span>
+          </button>
+        </div>
       </form>
     </div>
+
+    <!-- ============================= HOLD-TO-REPLY TOOLBAR ============================= -->
+    <button
+      id="reply-popup"
+      hidden
+      type="button"
+      class="pop-in fixed z-50 flex items-center gap-1.5 rounded-full border border-border bg-popover px-3 py-1.5 text-xs font-medium text-popover-foreground shadow-lg transition hover:bg-accent active:scale-95"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="h-4 w-4 text-primary"
+        aria-hidden="true"
+      >
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10a6 6 0 0 1 6 6v5" />
+      </svg>
+      Reply
+    </button>
+
+    <!-- ============================= NAME DIALOG ============================= -->
+    <div
+      id="name-dialog"
+      hidden
+      class="fixed inset-0 z-[90] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="name-title"
+    >
+      <div
+        class="fade-in absolute inset-0 bg-foreground/30 backdrop-blur-sm"
+      ></div>
+      <form
+        id="name-form"
+        class="dialog-in relative w-full max-w-sm rounded-2xl border border-border bg-background p-6 shadow-2xl"
+      >
+        <div
+          class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-5 w-5"
+            aria-hidden="true"
+          >
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        </div>
+        <h2 id="name-title" class="mt-4 text-lg font-semibold tracking-tight">
+          What should we call you?
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Your name will appear on the messages you send.
+        </p>
+        <input
+          id="name-input"
+          type="text"
+          autocomplete="nickname"
+          maxlength="40"
+          placeholder="Your name"
+          class="mt-4 h-11 w-full rounded-xl border border-input bg-background px-3.5 text-base outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
+        />
+        <div class="mt-5 flex items-center justify-end gap-2">
+          <button
+            id="name-skip"
+            type="button"
+            class="inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Use "Me"
+          </button>
+          <button
+            type="submit"
+            class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Continue
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ============================= LOGOUT DIALOG ============================= -->
+    <div
+      id="logout-dialog"
+      hidden
+      class="fixed inset-0 z-[90] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="logout-title"
+    >
+      <button
+        type="button"
+        data-logout-backdrop
+        tabindex="-1"
+        aria-label="Close"
+        class="fade-in absolute inset-0 cursor-default bg-foreground/30 backdrop-blur-sm"
+      ></button>
+      <div
+        class="dialog-in relative w-full max-w-sm rounded-2xl border border-border bg-background p-6 shadow-2xl"
+      >
+        <div
+          class="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="h-5 w-5"
+            aria-hidden="true"
+          >
+            <path d="m16 17 5-5-5-5" />
+            <path d="M21 12H9" />
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          </svg>
+        </div>
+        <h2 id="logout-title" class="mt-4 text-lg font-semibold tracking-tight">
+          Log out?
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          You'll need to sign in again to get back to your messages.
+        </p>
+        <div class="mt-5 flex items-center justify-end gap-2">
+          <button
+            id="logout-cancel"
+            type="button"
+            class="inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Cancel
+          </button>
+          <button
+            id="logout-confirm"
+            type="button"
+            class="inline-flex h-10 items-center justify-center rounded-lg bg-destructive px-4 text-sm font-medium text-destructive-foreground shadow-sm transition hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            Log out
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================= TOASTS ============================= -->
+    <div
+      id="toast-root"
+      class="pointer-events-none fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2 px-4"
+    ></div>
   </body>
 </html>

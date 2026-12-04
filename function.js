@@ -50,14 +50,20 @@ const replyBar = $("reply-bar");
 const replyName = $("reply-name");
 const replyText = $("reply-text");
 const replyPopup = $("reply-popup");
+const toastRoot = $("toast-root");
+const nameDialog = $("name-dialog");
+const logoutDialog = $("logout-dialog");
+
 let unsubscribe = null;
 let replyTo = null;
 let pendingReply = null;
 let pendingAnchor = null;
+let isSending = false;
+let knownMessageIds = new Set();
+let cancelNameDialog = null;
 
 // ----- 1. PRIVACY GUARD + TRACE CLEANUP (best-effort) -----
 const SAFE_URL = "https://classroom.google.com/";
-let guardPaused = false; // para hindi ma-trigger ng prompt()/alert()
 let panicked = false;
 
 // Kapag nag-load: linisin ang URL bago ito maging history entry.
@@ -76,8 +82,10 @@ async function clearAppCaches() {
 
 function clearLocalTraces() {
   input.value = "";
+  autoGrow();
   clearReply();
   messages.innerHTML = "";
+  knownMessageIds.clear();
   try {
     sessionStorage.clear();
   } catch (_) {}
@@ -91,7 +99,7 @@ function clearLocalTraces() {
 }
 
 function panic() {
-  if (guardPaused || panicked) return;
+  if (panicked) return;
   panicked = true;
   signOut(auth).catch(() => {}); // best-effort logout
   clearLocalTraces();
@@ -119,21 +127,107 @@ window.addEventListener("pageshow", (e) => {
   if (e.persisted) panic();
 });
 
+// ----- UI helpers -----
 function show(view) {
   loginView.hidden = view !== "login";
   chatView.hidden = view !== "chat";
+  document.body.classList.toggle("chat-open", view === "chat");
 }
 
 function showEmpty() {
-  messages.innerHTML =
-    '<p class="pt-8 text-center text-sm text-slate-400">I Miss You Always!</p>';
+  messages.innerHTML = `
+    <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+      <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7" aria-hidden="true">
+          <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" />
+          <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+        </svg>
+      </div>
+      <div>
+        <p class="text-sm font-semibold text-foreground">I Miss You Always!</p>
+        <p class="mt-1 text-xs text-muted-foreground">Start the conversation — your messages will appear here.</p>
+      </div>
+    </div>`;
+}
+
+function showErrorState(code) {
+  messages.innerHTML = `
+    <div class="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+      <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" />
+        </svg>
+      </div>
+      <p class="text-sm font-medium text-foreground">Can't load messages</p>
+      <p id="messages-error-detail" class="text-xs text-muted-foreground"></p>
+    </div>`;
+  $("messages-error-detail").textContent = code
+    ? "Error: " + code
+    : "Please check your connection and try again.";
+}
+
+function toastIcon(type) {
+  if (type === "success") {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg>';
+  }
+  if (type === "info") {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
+}
+
+function showToast(message, type = "error") {
+  while (toastRoot.children.length >= 3) {
+    toastRoot.firstElementChild.remove();
+  }
+
+  const el = document.createElement("div");
+  el.setAttribute("role", "status");
+  el.className =
+    "toast-in pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg";
+  if (type === "error") el.classList.add("border-destructive/30");
+
+  const icon = document.createElement("span");
+  icon.className =
+    "mt-0.5 shrink-0 " +
+    (type === "error"
+      ? "text-destructive"
+      : type === "success"
+        ? "text-emerald-600"
+        : "text-primary");
+  icon.innerHTML = toastIcon(type);
+
+  const text = document.createElement("span");
+  text.className = "min-w-0 flex-1 leading-snug";
+  text.textContent = message;
+
+  el.append(icon, text);
+  toastRoot.appendChild(el);
+
+  setTimeout(() => {
+    el.classList.remove("toast-in");
+    el.classList.add("toast-out");
+    setTimeout(() => el.remove(), 200);
+  }, 4000);
+}
+
+function showLoginError(message) {
+  $("login-error-text").textContent = message;
+  $("login-error").hidden = false;
+}
+
+function hideLoginError() {
+  $("login-error").hidden = true;
+  $("login-error-text").textContent = "";
 }
 
 // Spinner sa Send button: on = nagse-send pa, off = tapos na
 function setSending(on) {
-  sendBtn.disabled = on;
+  isSending = on;
   sendSpinner.classList.toggle("hidden", !on);
   sendLabel.classList.toggle("hidden", on);
+  sendBtn.disabled = on || !input.value.trim();
+  sendBtn.setAttribute("aria-busy", on ? "true" : "false");
 }
 
 // ----- Reply (Messenger-style hold/right-click) -----
@@ -161,7 +255,9 @@ $("reply-cancel").addEventListener("click", () => {
 function hideReplyPopup() {
   replyPopup.hidden = true;
   pendingReply = null;
-  if (pendingAnchor) pendingAnchor.classList.remove("ring-2", "ring-blue-300");
+  if (pendingAnchor) {
+    pendingAnchor.classList.remove("reply-highlight");
+  }
   pendingAnchor = null;
 }
 
@@ -175,15 +271,21 @@ function showReplyPopup(row) {
     uid: row.dataset.uid,
   };
   pendingAnchor = anchor;
-  anchor.classList.add("ring-2", "ring-blue-300");
+  anchor.classList.add("reply-highlight");
 
   const rect = anchor.getBoundingClientRect();
   replyPopup.hidden = false;
+
+  const popupW = replyPopup.offsetWidth;
+  const popupH = replyPopup.offsetHeight;
   const left = Math.min(
-    Math.max(8, rect.left + rect.width / 2 - replyPopup.offsetWidth / 2),
-    window.innerWidth - replyPopup.offsetWidth - 8,
+    Math.max(8, rect.left + rect.width / 2 - popupW / 2),
+    window.innerWidth - popupW - 8,
   );
-  const top = Math.max(8, rect.top - replyPopup.offsetHeight - 8);
+  let top = rect.top - popupH - 8;
+  if (top < 8) {
+    top = Math.min(window.innerHeight - popupH - 8, rect.bottom + 8);
+  }
   replyPopup.style.left = left + "px";
   replyPopup.style.top = top + "px";
 }
@@ -202,12 +304,69 @@ const timeFormatter = new Intl.DateTimeFormat("en-PH", {
   hour12: true,
 });
 
-function formatTime(value) {
-  if (!value) return "";
+const dayKeyFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const dayLabelFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+
+function toDate(value) {
+  if (!value) return null;
   const date =
     typeof value.toDate === "function" ? value.toDate() : new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatTime(value) {
+  const date = toDate(value);
+  if (!date) return "";
   return timeFormatter.format(date); // hal.: "1:00 PM"
+}
+
+function manilaDateKey(date) {
+  const parts = dayKeyFormatter.formatToParts(date);
+  const get = (type) =>
+    (parts.find((part) => part.type === type) || {}).value || "";
+  return get("year") + "-" + get("month") + "-" + get("day");
+}
+
+function formatDayLabel(date) {
+  const key = manilaDateKey(date);
+  const now = new Date();
+  if (key === manilaDateKey(now)) return "Today";
+  if (key === manilaDateKey(new Date(now.getTime() - 86400000))) {
+    return "Yesterday";
+  }
+  return dayLabelFormatter.format(date);
+}
+
+function statusIcon(status) {
+  if (status === "Sending…") {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>';
+  }
+  if (status === "Seen") {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3 text-primary" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>';
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+}
+
+function addDaySeparator(label) {
+  const wrap = document.createElement("div");
+  wrap.className = "flex justify-center py-2";
+  const chip = document.createElement("span");
+  chip.className =
+    "rounded-full border border-border bg-background/80 px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm";
+  chip.textContent = label;
+  wrap.appendChild(chip);
+  messages.appendChild(wrap);
 }
 
 function addMessage(
@@ -220,6 +379,7 @@ function addMessage(
   id,
   reactions,
   status,
+  animate,
 ) {
   const reactionUids = Object.keys(reactions || {});
   const myUidNow = auth.currentUser ? auth.currentUser.uid : "";
@@ -228,30 +388,27 @@ function addMessage(
   row.dataset.reacted = reactionUids.includes(myUidNow) ? "1" : "0";
   row.style.touchAction = "manipulation"; // iwas zoom kapag double tap
   row.className =
-    "flex select-none " + (mine ? "justify-end" : "justify-start");
+    "flex select-none items-end gap-2 sm:select-text " +
+    (mine ? "justify-end" : "justify-start") +
+    (animate ? " message-in" : "");
   row.style.setProperty("-webkit-touch-callout", "none");
-  row.title = "Hold to reply";
+  row.title = "Hold or right-click to reply";
   row.dataset.text = text;
   row.dataset.sender = sender || "";
   row.dataset.uid = uid || "";
 
   if (!mine) {
     const avatar = document.createElement("div");
-    avatar.style.cssText =
-      "width:32px;height:32px;flex-shrink:0;border-radius:9999px;" +
-      "background:#cbd5e1;color:#64748b;display:flex;align-items:center;justify-content:center;" +
-      "margin-right:8px;";
-    avatar.innerHTML =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">' +
-      '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.33 0-8 1.67-8 5v1h16v-1c0-3.33-4.67-5-8-5Z"/>' +
-      "</svg>";
+    avatar.className =
+      "mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground ring-1 ring-border";
+    avatar.textContent = (sender || "?").trim().charAt(0).toUpperCase() || "?";
     row.appendChild(avatar);
   }
 
-  // Column wrapper: label -> quote bubble -> main bubble
+  // Column wrapper: quote -> main bubble -> status
   const col = document.createElement("div");
   col.className =
-    "flex max-w-[80%] flex-col " +
+    "flex min-w-0 max-w-[82%] flex-col " +
     (reactionUids.length ? "mb-3 " : "") +
     (mine ? "items-end" : "items-start");
 
@@ -273,44 +430,41 @@ function addMessage(
           (reply.uid === uid ? "themselves" : them);
     }
 
-    // Label with reply icon
-    const label = document.createElement("div");
-    label.className =
-      "mb-1 flex items-center gap-1 text-xs text-slate-500 " +
-      (mine ? "justify-end" : "justify-start");
-    label.innerHTML =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-3.5 w-3.5">' +
-      '<path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11Z"/></svg>';
-    const labelSpan = document.createElement("span");
-    labelSpan.textContent = labelText;
-    label.appendChild(labelSpan);
-    col.appendChild(label);
-
-    // Gray quoted bubble (nasa likod ng main bubble)
     const quote = document.createElement("div");
     quote.className =
-      "max-w-full whitespace-pre-wrap break-words rounded-2xl bg-slate-200 " +
-      "px-3.5 pt-2.5 pb-5 text-sm text-slate-600";
-    const quoteText = document.createElement("div");
-    quoteText.className = "line-clamp-3";
-    quoteText.textContent = reply.text;
-    quote.appendChild(quoteText);
+      "mb-1 w-fit max-w-full overflow-hidden rounded-xl border-l-2 border-primary/60 bg-muted/70 px-3 py-2 text-left";
+
+    const qLabel = document.createElement("div");
+    qLabel.className =
+      "mb-0.5 flex items-center gap-1 text-[11px] font-medium text-primary";
+    qLabel.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-3 w-3 shrink-0" aria-hidden="true"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11Z"/></svg>';
+    const qLabelText = document.createElement("span");
+    qLabelText.className = "truncate";
+    qLabelText.textContent = labelText;
+    qLabel.appendChild(qLabelText);
+
+    const qText = document.createElement("div");
+    qText.className =
+      "line-clamp-3 whitespace-pre-wrap break-words text-sm text-muted-foreground";
+    qText.textContent = reply.text;
+
+    quote.append(qLabel, qText);
     col.appendChild(quote);
   }
 
   // Main bubble
   const bubble = document.createElement("div");
   bubble.className =
-    "relative z-10 w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-base " +
-    (reply ? "-mt-3.5 " : "") +
+    "relative z-10 w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed shadow-sm " +
     (mine
-      ? "bg-[#0084ff] text-white"
-      : "bg-white text-slate-900 border border-slate-200");
+      ? "rounded-br-md bg-primary text-primary-foreground"
+      : "rounded-bl-md border border-border bg-card text-card-foreground");
   bubble.dataset.bubble = "1";
 
   if (!mine && sender) {
     const name = document.createElement("div");
-    name.className = "mb-0.5 text-xs text-slate-500";
+    name.className = "mb-0.5 text-[11px] font-semibold text-primary";
     name.textContent = sender;
     bubble.appendChild(name);
   }
@@ -319,8 +473,8 @@ function addMessage(
 
   const time = document.createElement("div");
   time.className =
-    "mt-0.5 text-[10px] " +
-    (mine ? "text-right text-blue-100" : "text-slate-400");
+    "mt-1 text-right text-[10px] " +
+    (mine ? "text-primary-foreground/70" : "text-muted-foreground");
   time.textContent = formatTime(createdAt);
   bubble.appendChild(time);
 
@@ -328,8 +482,7 @@ function addMessage(
   if (reactionUids.length) {
     const badge = document.createElement("div");
     badge.className =
-      "absolute -bottom-3 flex items-center gap-0.5 rounded-full border border-slate-200 " +
-      "bg-white px-1.5 py-0.5 text-xs shadow-sm " +
+      "pop-in absolute -bottom-3 flex items-center gap-0.5 rounded-full border border-border bg-popover px-1.5 py-0.5 text-xs shadow-sm " +
       (mine ? "left-2" : "right-2");
     badge.textContent =
       "❤️" + (reactionUids.length > 1 ? " " + reactionUids.length : "");
@@ -337,30 +490,56 @@ function addMessage(
   }
 
   col.appendChild(bubble);
+
   // Delivered / Seen label sa ilalim ng bubble
   if (status) {
     const st = document.createElement("div");
     st.className =
-      "mt-1 text-[11px] text-slate-400 " + (reactionUids.length ? "pt-3" : "");
-    st.textContent = status;
+      "mt-1 flex items-center gap-1 text-[11px] text-muted-foreground " +
+      (mine ? "justify-end" : "justify-start") +
+      (reactionUids.length ? " pt-3" : "");
+    const icon = document.createElement("span");
+    icon.className = "flex";
+    icon.innerHTML = statusIcon(status);
+    const label = document.createElement("span");
+    label.textContent = status;
+    st.append(icon, label);
     col.appendChild(st);
   }
+
   row.appendChild(col);
   messages.appendChild(row);
 }
 
 function autoGrow() {
   input.style.height = "auto";
-  input.style.height = input.scrollHeight + "px";
+  input.style.height = Math.min(input.scrollHeight, 160) + "px";
 }
-input.addEventListener("input", autoGrow);
+
+const prefersReducedMotion = window.matchMedia(
+  "(prefers-reduced-motion: reduce)",
+).matches;
+
+function scrollToBottom(instant) {
+  messages.scrollTo({
+    top: messages.scrollHeight,
+    behavior: instant || prefersReducedMotion ? "auto" : "smooth",
+  });
+}
+
+input.addEventListener("input", () => {
+  autoGrow();
+  if (!isSending) sendBtn.disabled = !input.value.trim();
+});
 
 // ----- Login -----
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const btn = e.submitter;
-  $("login-error").textContent = "";
+  const btn = $("login-btn");
+  const spinner = $("login-spinner");
+  hideLoginError();
   btn.disabled = true;
+  spinner.classList.remove("hidden");
   try {
     await signInWithEmailAndPassword(
       auth,
@@ -374,15 +553,102 @@ $("login-form").addEventListener("submit", async (e) => {
       "auth/user-not-found",
       "auth/invalid-email",
     ];
-    $("login-error").textContent = bad.includes(err.code)
-      ? `Wrong password. Try again or click "Forgot password?" for more options.`
-      : "You are not login: " + err.code;
+    showLoginError(
+      bad.includes(err.code)
+        ? `Wrong password. Try again or click "Forgot password?" for more options.`
+        : "You are not login: " + err.code,
+    );
   } finally {
     btn.disabled = false;
+    spinner.classList.add("hidden");
   }
 });
 
-$("logout").addEventListener("click", () => signOut(auth));
+// Show / hide password
+$("toggle-password").addEventListener("click", () => {
+  const password = $("password");
+  const show = password.type === "password";
+  password.type = show ? "text" : "password";
+  $("eye-open").classList.toggle("hidden", show);
+  $("eye-off").classList.toggle("hidden", !show);
+  $("toggle-password").setAttribute(
+    "aria-label",
+    show ? "Hide password" : "Show password",
+  );
+  password.focus();
+});
+
+// ----- Name dialog (replaces prompt()) -----
+function askName() {
+  return new Promise((resolve) => {
+    const form = $("name-form");
+    const nameInput = $("name-input");
+    const skip = $("name-skip");
+
+    nameInput.value = "";
+    nameDialog.hidden = false;
+    requestAnimationFrame(() => nameInput.focus());
+
+    let settled = false;
+
+    const cleanup = () => {
+      form.removeEventListener("submit", onSubmit);
+      skip.removeEventListener("click", onSkip);
+      document.removeEventListener("keydown", onKeyDown);
+      cancelNameDialog = null;
+      nameDialog.hidden = true;
+    };
+
+    const finish = (name) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(name);
+    };
+
+    const onSubmit = (e) => {
+      e.preventDefault();
+      finish(nameInput.value.trim() || "Me");
+    };
+
+    const onSkip = () => finish("Me");
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finish("Me");
+      }
+    };
+
+    cancelNameDialog = onSkip;
+    form.addEventListener("submit", onSubmit);
+    skip.addEventListener("click", onSkip);
+    document.addEventListener("keydown", onKeyDown);
+  });
+}
+
+// ----- Logout dialog (replaces instant sign-out) -----
+function openLogoutDialog() {
+  logoutDialog.hidden = false;
+  requestAnimationFrame(() => $("logout-cancel").focus());
+}
+
+function closeLogoutDialog() {
+  logoutDialog.hidden = true;
+}
+
+$("logout").addEventListener("click", openLogoutDialog);
+$("logout-cancel").addEventListener("click", closeLogoutDialog);
+$("logout-confirm").addEventListener("click", () => {
+  closeLogoutDialog();
+  signOut(auth);
+});
+document
+  .querySelector("[data-logout-backdrop]")
+  .addEventListener("click", closeLogoutDialog);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !logoutDialog.hidden) closeLogoutDialog();
+});
 
 // ----- Seen tracking -----
 const seenInFlight = new Set();
@@ -420,25 +686,37 @@ onAuthStateChanged(auth, async (user) => {
     unsubscribe = null;
   }
   messages.innerHTML = "";
+  knownMessageIds = new Set();
   seenInFlight.clear();
 
   if (!user) {
+    if (cancelNameDialog) cancelNameDialog();
     $("login-form").reset();
-    $("login-error").textContent = "";
+    hideLoginError();
     clearReply();
+    input.value = "";
+    autoGrow();
+    sendBtn.disabled = true;
     show("login");
     return;
   }
 
+  // Ipakita muna ang chat para may backdrop ang name dialog.
+  show("chat");
+  sendBtn.disabled = true;
+  showEmpty();
+
   // ----- 2. DITO SA PAGTATANONG NG PANGALAN -----
   if (!user.displayName) {
-    guardPaused = true;
-    const name = (prompt("Enter your name, baby!") || "Me").trim();
-    setTimeout(() => (guardPaused = false), 300);
-    await updateProfile(user, { displayName: name });
+    const name = await askName();
+    if (auth.currentUser !== user) return; // nag-sign out habang may dialog
+    try {
+      await updateProfile(user, { displayName: name });
+    } catch (_) {
+      // okay lang kung mabigo; "Ako" ang fallback sa messages
+    }
+    if (auth.currentUser !== user) return;
   }
-
-  show("chat");
 
   const q = query(collection(db, "messages"), orderBy("createdAt"), limit(200));
   let firstSnapshot = true;
@@ -454,6 +732,7 @@ onAuthStateChanged(auth, async (user) => {
       messages.innerHTML = "";
       if (snap.empty) {
         showEmpty();
+        firstSnapshot = false;
         return;
       }
       const docs = snap.docs;
@@ -464,8 +743,19 @@ onAuthStateChanged(auth, async (user) => {
         if (d.data().uid === user.uid) lastMineIdx = i;
       });
 
+      let lastDay = "";
       docs.forEach((d, i) => {
         const m = d.data();
+
+        // Date separator (Asia/Manila)
+        const date = toDate(m.createdAt);
+        if (date) {
+          const dayKey = manilaDateKey(date);
+          if (dayKey !== lastDay) {
+            addDaySeparator(formatDayLabel(date));
+            lastDay = dayKey;
+          }
+        }
 
         let status = "";
         if (i === lastMineIdx) {
@@ -489,23 +779,26 @@ onAuthStateChanged(auth, async (user) => {
           d.id,
           m.reactions,
           status,
+          !firstSnapshot && !knownMessageIds.has(d.id),
         );
+        knownMessageIds.add(d.id);
       });
 
       markSeen(docs, user); // markahan ang mga nabasa ko na
 
-      if (firstSnapshot || wasNearBottom) {
-        messages.scrollTop = messages.scrollHeight;
+      if (firstSnapshot) {
+        scrollToBottom(true);
       } else {
+        // Ibalik muna ang dating posisyon bago mag-smooth scroll,
+        // kung hindi ay mula 0 ang animation matapos ma-render muli.
         messages.scrollTop = prevScroll;
+        if (wasNearBottom) scrollToBottom(false);
       }
       firstSnapshot = false;
     },
     (err) => {
-      messages.innerHTML =
-        '<p class="pt-8 text-center text-sm text-red-500">No access: ' +
-        err.code +
-        "</p>";
+      showErrorState(err.code);
+      showToast("Can't load messages: " + err.code);
     },
   );
 });
@@ -515,7 +808,7 @@ $("chat-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = input.value.trim();
   const user = auth.currentUser;
-  if (!text || !user || sendBtn.disabled) return;
+  if (!text || !user || isSending) return;
 
   setSending(true);
   input.value = "";
@@ -534,11 +827,7 @@ $("chat-form").addEventListener("submit", async (e) => {
   } catch (err) {
     input.value = text; // ibalik ang message para hindi mawala
     autoGrow();
-
-    // ----- 3. DITO SA SEND CATCH BLOCK -----
-    guardPaused = true;
-    alert("Cant send: " + err.code);
-    setTimeout(() => (guardPaused = false), 300);
+    showToast("Can't send right now. " + (err.code || "Please try again."));
   } finally {
     setSending(false);
     input.focus();
@@ -546,7 +835,7 @@ $("chat-form").addEventListener("submit", async (e) => {
 });
 
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     $("chat-form").requestSubmit();
   }
@@ -568,6 +857,7 @@ messages.addEventListener("pointerdown", (e) => {
   pressStart = { x: e.clientX, y: e.clientY };
   pressTimer = setTimeout(() => {
     showReplyPopup(row);
+    if (navigator.vibrate) navigator.vibrate(8);
     cancelPress();
   }, 500);
 });
@@ -609,9 +899,7 @@ async function toggleHeart(id) {
       ["reactions." + user.uid]: already ? deleteField() : "❤️",
     });
   } catch (err) {
-    guardPaused = true;
-    alert("Cant react: " + err.code);
-    setTimeout(() => (guardPaused = false), 300);
+    showToast("Can't react right now. " + (err.code || "Please try again."));
   }
 }
 
